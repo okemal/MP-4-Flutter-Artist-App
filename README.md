@@ -7,9 +7,9 @@ Flutter Android app for EE 471 Mini Project #4: **Andy Warhol Pop Art Studio**. 
 
 ## Features
 
-- **Header:** artist title, placeholder `AW` logo (swap for the final logo asset later), and a runtime settings dialog for editing Backend 1 (Local) and Backend 2 (Cloud) URLs.
+- **Header:** artist title, circular-cropped Andy Warhol logo (`assets/images/andy_warhol_logo.jpg` via `ClipOval` + `BoxFit.cover`), and a runtime settings dialog for editing Backend 1 (Local) and Backend 2 (Cloud) URLs.
 - **Art Studio:** artwork image box, prompt input, **Paint** button (local SDXL generation), **Resolution** button + readout, and `colorize` button. `Resolution` calls Backend 2 `/get/resolution` and displays `WxH (FORMAT · MODE)`; `colorize` calls Backend 2 `/convert/grayscale` and replaces the image box with the returned grayscale PNG.
-- **Chat Studio:** chat log showing both `You` and `Andy Warhol` messages, microphone button, chat input, and **Send** button. Speech-to-text runs **on-device** via `speech_to_text` and writes the transcript into the Chat input before the user presses Send; no audio is uploaded to either backend.
+- **Chat Studio:** chat log showing both `You` and `Andy Warhol` messages, microphone button, chat input, and **Send** button. Speech-to-text runs **on-device** via `speech_to_text` and writes the transcript into the Chat input before the user presses Send; no audio is uploaded to either backend. Each message has a copy button and selectable text; each assistant reply is automatically copied up into the Art Studio prompt box for immediate painting.
 
 ## Networking and concurrency
 
@@ -55,8 +55,8 @@ The debug APK is written to `build/app/outputs/flutter-apk/app-debug.apk`.
 
 ## Demo sequence
 
-1. Open the app; show the **Andy Warhol / Pop Art Studio** header and placeholder logo.
+1. Open the app; show the **Andy Warhol / Pop Art Studio** header with the circular-cropped Andy Warhol logo.
 2. Open runtime settings and show Backend 1 (LAN local URL) and Backend 2 (cloud VM URL).
-3. In **Chat Studio**, tap the mic button, speak a prompt idea, show the on-device transcript appearing in the Chat input, then press **Send** and show the Warhol-style reply in the chat log (user and artist bubbles).
-4. In **Art Studio**, enter/paste a prompt, press **Paint**, wait for the generated artwork to appear (Send stays disabled while painting).
+3. In **Chat Studio**, tap the mic button, speak a prompt idea, show the on-device transcript appearing in the Chat input, then press **Send** and show the Warhol-style reply in the chat log (user and artist bubbles). Demonstrate copying a message with the copy icon (or text selection), and show that the assistant’s image prompt is automatically copied up into the **Art Studio** prompt box.
+4. In **Art Studio**, press **Paint** with the auto-filled prompt, wait for the generated artwork to appear (Send stays disabled while painting).
 5. Press **Resolution** and show the cloud readout (`WxH (FORMAT · MODE)`), then press **colorize** and show the grayscale PNG returned by Backend 2 in the image box.
