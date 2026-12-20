@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -92,6 +92,14 @@ class _ArtistStudioPageState extends State<ArtistStudioPage> {
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _copyMessage(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) {
+      return;
+    }
+    _showSnack('Message copied to clipboard.');
   }
 
   void _scrollChatToEnd() {
@@ -337,9 +345,14 @@ class _ArtistStudioPageState extends State<ArtistStudioPage> {
       if (!mounted) {
         return;
       }
-      setState(
-        () => _chatMessages.add(ChatMessage(role: 'assistant', content: reply)),
-      );
+      setState(() {
+        _chatMessages.add(ChatMessage(role: 'assistant', content: reply));
+        // Copy the LLM-generated image prompt up into the Art Studio prompt box.
+        _artPromptController.value = TextEditingValue(
+          text: reply,
+          selection: TextSelection.collapsed(offset: reply.length),
+        );
+      });
     } on ApiException catch (error) {
       if (mounted) {
         _showSnack(error.message);
@@ -400,23 +413,32 @@ class _ArtistStudioPageState extends State<ArtistStudioPage> {
       ),
       child: Row(
         children: [
-          // Placeholder logo; swap for an Image.asset once the final artist logo is supplied.
           Container(
-            width: 56,
-            height: 56,
-            alignment: Alignment.center,
+            width: 60,
+            height: 60,
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
               border: Border.all(color: _popYellow, width: 3),
             ),
-            child: const Text(
-              'AW',
-              style: TextStyle(
-                color: Colors.black,
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1,
+            child: ClipOval(
+              child: Image.asset(
+                'assets/images/andy_warhol_logo.jpg',
+                key: const Key('artist-logo'),
+                width: 50,
+                height: 50,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Center(
+                  child: Text(
+                    'AW',
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -653,8 +675,14 @@ class _ArtistStudioPageState extends State<ArtistStudioPage> {
                       controller: _chatScrollController,
                       padding: const EdgeInsets.all(10),
                       itemCount: _chatMessages.length,
-                      itemBuilder: (context, index) =>
-                          _ChatBubble(message: _chatMessages[index]),
+                      itemBuilder: (context, index) {
+                        final message = _chatMessages[index];
+                        return _ChatBubble(
+                          message: message,
+                          copyKey: Key('copy-message-$index'),
+                          onCopy: () => _copyMessage(message.content),
+                        );
+                      },
                     ),
             ),
             const SizedBox(height: 12),
@@ -809,13 +837,22 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 }
 
 class _ChatBubble extends StatelessWidget {
-  const _ChatBubble({required this.message});
+  const _ChatBubble({
+    required this.message,
+    required this.copyKey,
+    required this.onCopy,
+  });
 
   final ChatMessage message;
+  final Key copyKey;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == 'user';
+    final labelColor = isUser
+        ? const Color(0xFFB0185E)
+        : const Color(0xFF1D4ED8);
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -835,18 +872,38 @@ class _ChatBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              isUser ? 'You' : 'Andy Warhol',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: isUser
-                    ? const Color(0xFFB0185E)
-                    : const Color(0xFF1D4ED8),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isUser ? 'You' : 'Andy Warhol',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: labelColor,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Tooltip(
+                  message: 'Copy message',
+                  child: InkWell(
+                    key: copyKey,
+                    onTap: onCopy,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Icon(
+                        Icons.copy_rounded,
+                        size: 14,
+                        color: labelColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 2),
-            Text(
+            SelectableText(
               message.content,
               style: const TextStyle(fontSize: 14, height: 1.3),
             ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -28,6 +29,7 @@ void main() {
     expect(find.text('Pop Art Studio'), findsOneWidget);
     expect(find.text('Art Studio'), findsOneWidget);
     expect(find.text('Chat Studio'), findsOneWidget);
+    expect(find.byKey(const Key('artist-logo')), findsOneWidget);
 
     for (final key in [
       'settings-button',
@@ -129,7 +131,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('A soup can'), findsOneWidget);
-      expect(find.text('Pop Art soup can prompt'), findsOneWidget);
+      expect(find.text('Pop Art soup can prompt'), findsWidgets);
       expect(
         tester
             .widget<FilledButton>(find.byKey(const Key('send-button')))
@@ -141,6 +143,63 @@ void main() {
             .widget<FilledButton>(find.byKey(const Key('paint-button')))
             .onPressed,
         isNotNull,
+      );
+    },
+  );
+
+  testWidgets(
+    'assistant reply fills image prompt box and chat messages can be copied',
+    (tester) async {
+      final clipboardCalls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              clipboardCalls.add(call);
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      const reply = 'Bold silkscreen soup can prompt';
+      final api = ArtistApi(
+        client: MockClient(
+          (_) async =>
+              http.Response(jsonEncode({'reply': reply, 'model': 'qwen'}), 200),
+        ),
+      );
+      await _pumpApp(tester, api);
+
+      await tester.enterText(find.byKey(const Key('chat-input')), 'Soup can');
+      await tester.tap(find.byKey(const Key('send-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(reply), findsWidgets);
+      final promptField = tester.widget<TextField>(
+        find.byKey(const Key('prompt-input')),
+      );
+      expect(promptField.controller?.text, reply);
+
+      await tester.tap(find.byKey(const Key('copy-message-1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(clipboardCalls, hasLength(1));
+      expect(
+        (clipboardCalls.first.arguments as Map<Object?, Object?>)['text'],
+        reply,
+      );
+      expect(find.text('Message copied to clipboard.'), findsOneWidget);
+
+      clipboardCalls.clear();
+      await tester.tap(find.byKey(const Key('copy-message-0')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(clipboardCalls, hasLength(1));
+      expect(
+        (clipboardCalls.first.arguments as Map<Object?, Object?>)['text'],
+        'Soup can',
       );
     },
   );
